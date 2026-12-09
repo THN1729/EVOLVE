@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- (ブラウザのタブに出る名前。表紙のタイトルを設定すると自動で上書きされるので、ここは基本そのままでOK) -->
+<title>謎解き</title>
+<style>
+/* (色の設定。背景色や林檎の赤を変えたいときはここの色コードを書き換える) */
+:root {
+  --bg: #fbdcdc;        /* 背景: 林檎っぽい薄い赤 */
+  --card: #fff8f6;      /* 枠(カード)の色 */
+  --accent: #c8323c;    /* ボタンなどの林檎の赤 / 「今解いている問題」ボタンの色 */
+  --accent-dark: #9e232c;
+  --solved: #6f9a5e;    /* 「すでに解いた問題」ボタンの色(林檎の葉っぱの緑) */
+  --text: #4a1f22;      /* 文字色 */
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+  font-family: "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+}
+#app { max-width: 720px; margin: 0 auto; padding: 16px 16px 48px; text-align: center; }
+h1 { margin: 0; color: var(--accent-dark); letter-spacing: .1em; }
+section {
+  background: var(--card); border-radius: 16px; padding: 20px 16px;
+  box-shadow: 0 4px 14px rgba(158, 35, 44, .15);
+}
+
+/* (表紙のデザイン。文字の大きさや余白を変えたいときはここを書き換える) */
+#cover { padding: 40px 20px; }
+#cover-title { font-size: 2rem; margin: 0 0 28px; }
+#cover-notes {
+  text-align: left; display: inline-block; margin: 0 0 28px; padding: 14px 20px 14px 36px;
+  background: #fff; border: 2px dashed #e5a3a3; border-radius: 10px; font-size: .95rem; line-height: 1.7;
+}
+#cover-notes-title { margin: 0 0 6px; font-weight: bold; text-align: center; }
+#cover-lead { font-size: 1.1rem; margin: 0 0 24px; white-space: pre-line; }
+#cover-start { font-size: 1.2rem; padding: 14px 44px; }
+
+/* (画面一番上のボタン列のデザイン) */
+#topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex-wrap: wrap; margin-bottom: 16px;
+}
+#nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#back-to-cover { background: #fff; color: var(--accent-dark); border: 2px solid var(--accent); padding: 6px 14px; }
+#back-to-cover:hover { background: #fde8e8; }
+.nav-btn { min-width: 40px; padding: 6px 10px; border: 3px solid transparent; }
+.nav-btn.current { background: var(--accent); }                    /* 今解いている問題 */
+.nav-btn.current:hover { background: var(--accent-dark); }
+.nav-btn.solved { background: var(--solved); }                     /* すでに解いた問題 */
+.nav-btn.solved:hover { filter: brightness(.9); }
+.nav-btn.locked { background: #b8b8b8; color: #fff; cursor: default; } /* まだ解いていない問題 */
+.nav-btn.locked:hover { background: #b8b8b8; }
+.nav-btn.viewing { border-color: var(--text); }                    /* いま画面に出している問題 */
+
+#level {
+  margin: 0 0 12px; font-size: 1.6rem; color: var(--accent-dark); letter-spacing: .15em;
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+}
+.level-dial-window {
+  display: inline-block; height: 1.3em; line-height: 1.3em; overflow: hidden;
+  vertical-align: bottom;
+}
+.level-dial-track {
+  display: flex; flex-direction: column;
+  will-change: transform;
+}
+.level-dial-digit {
+  display: block; height: 1.3em; line-height: 1.3em;
+}
+.level-dial-track.rolling {
+  animation: dialRollUp .75s cubic-bezier(.22, .85, .36, 1) forwards;
+}
+@keyframes dialRollUp {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-50%); }
+}
+
+#puzzle-image {
+  display: block; max-width: 82%; max-height: 360px; width: auto; height: auto;
+  margin: 0 auto 16px; border-radius: 8px; cursor: zoom-in;
+}
+#instruction { margin: 0 0 16px; line-height: 1.7; white-space: pre-line; }
+
+/* (問題画像拡大モーダル) */
+.image-modal {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0, 0, 0, .78);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.image-modal-inner {
+  position: relative; max-width: 96vw; max-height: 92vh;
+  display: flex; align-items: center; justify-content: center;
+}
+.image-modal-img {
+  max-width: 96vw; max-height: 90vh; width: auto; height: auto;
+  border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, .45);
+  background: #fff;
+}
+.image-modal-close {
+  position: absolute; top: -14px; right: -14px;
+  width: 36px; height: 36px; padding: 0; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 1.2rem; line-height: 1;
+  border: 2px solid #fff;
+}
+.image-modal-close:hover { background: var(--accent-dark); }
+
+form { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+input[type=text] {
+  flex: 1 1 200px; max-width: 320px; padding: 10px 12px; font-size: 1.1rem;
+  border: 2px solid #e5a3a3; border-radius: 8px;
+}
+input[type=text]:focus { outline: none; border-color: var(--accent); }
+button {
+  padding: 10px 20px; font-size: 1rem; color: #fff; background: var(--accent);
+  border: none; border-radius: 8px; cursor: pointer;
+}
+button:hover { background: var(--accent-dark); }
+button:disabled { opacity: .5; cursor: default; }
+#message { min-height: 1.6em; margin: 14px 0 0; font-weight: bold; }
+.ng { color: var(--accent-dark); }
+.ok { color: #2e7d32; }
+.shake { animation: shake .35s; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.slide-up { animation: slideUp .45s ease-in forwards; }
+@keyframes slideUp {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-120px); opacity: 0; }
+}
+
+/* (第5・6問のレバーのデザイン) */
+.lever-board {
+  display: flex; justify-content: center; gap: 16px; margin: 56px auto 12px; flex-wrap: wrap;
+}
+#static-lever-area .lever-board {
+  margin: 24px auto 16px;
+}
+.lever-slot {
+  width: 120px; height: 92px; background: #e8d5d5; border-radius: 12px;
+  padding: 8px; display: flex; align-items: flex-end; justify-content: center;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .18);
+}
+.lever-bar {
+  width: 100%; height: 46px; padding: 0; border-radius: 0;
+  color: #000; font-size: 1.05rem; font-weight: bold; letter-spacing: .05em;
+  text-shadow: none;
+  touch-action: none; user-select: none; cursor: grab;
+  transition: transform .4s ease; box-shadow: 0 3px 6px rgba(0, 0, 0, .22);
+}
+.lever-bar:active { cursor: grabbing; }
+.lever-bar.drop-fast {
+  transition: transform .12s cubic-bezier(.32, 0, .67, 1);
+}
+.lever-bar.up {
+  transform: translateY(-34px);
+}
+.lever-bar.red { background: #ff3131; }
+.lever-bar.red:hover { background: #ff3131; }
+.lever-bar.blue { background: #5170ff; }
+.lever-bar.blue:hover { background: #5170ff; }
+.lever-bar.yellow { background: #ffde59; }
+.lever-bar.yellow:hover { background: #ffde59; }
+.lever-bar.green { background: #00bf63; }
+.lever-bar.green:hover { background: #00bf63; }
+.lever-bar.locked-lever {
+  cursor: default;
+}
+.lever-bar.locked-lever:active {
+  cursor: default;
+}
+.evolve-word {
+  min-height: 1.8em; margin: 10px 0 0; font-size: 1.4rem; font-weight: bold;
+  letter-spacing: .25em; color: var(--accent-dark);
+}
+
+/* (クリア画面のデザイン) */
+#clear { position: relative; padding-top: 44px; }
+#clear-reset {
+  position: absolute; top: 12px; right: 12px;
+  background: #fff; color: var(--accent-dark); border: 2px solid var(--accent);
+  padding: 6px 12px; font-size: .85rem;
+}
+#clear-reset:hover { background: #fde8e8; }
+#clear-text { margin: 0 0 16px; color: var(--accent-dark); }
+#clear-subtext { margin: 0 0 24px; line-height: 1.7; white-space: pre-line; }
+.tweet-btn {
+  display: inline-block; padding: 12px 24px; font-size: 1rem; color: #fff;
+  background: var(--accent); border-radius: 8px; text-decoration: none;
+}
+.tweet-btn:hover { background: var(--accent-dark); }
+#clear-credit { margin: 20px 0 0; font-size: .95rem; }
+
+/* (ヒント部分のデザイン) */
+#hints { margin-top: 20px; border-top: 2px dotted #e5a3a3; padding-top: 16px; }
+.hint { margin-bottom: 10px; }
+.hint button { background: #fff; color: var(--accent-dark); border: 2px solid var(--accent); padding: 8px 18px; }
+.hint button:hover { background: #fde8e8; }
+.hint-text { margin: 8px auto 0; padding: 10px 14px; background: #fff; border-radius: 8px; line-height: 1.7; white-space: pre-line; max-width: 520px; }
+
+#tool-out { text-align: left; font-family: monospace; font-size: .85rem; word-break: break-all; white-space: pre-wrap; margin-top: 14px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="app">
+
+  <!-- ================= 表紙(最初に表示される画面) =================
+       文章の中身はここではなく、下のスクリプト部分の「表紙の設定(COVER)」に書く。
+       上から: タイトル → 注意事項 → スタートを促す文 → スタートボタン -->
+  <section id="cover">
+    <h1 id="cover-title"><!-- (タイトルは COVER.title に書く。ここは自動で入る) --></h1>
+    <div>
+      <div id="cover-notes">
+        <p id="cover-notes-title">注意事項</p>
+        <ul id="cover-notes-list"><!-- (注意事項は COVER.notes に書く。ここは自動で入る) --></ul>
+      </div>
+    </div>
+    <p id="cover-lead"><!-- (スタートを促す文は COVER.lead に書く。ここは自動で入る) --></p>
+    <button id="cover-start" type="button"><!-- (ボタンの文字は COVER.startLabel に書く) --></button>
+  </section>
+
+  <!-- ================= ゲーム画面(スタートを押すと表示) =================
+       上から: 画面上部のボタン列 → LEVEL → 問題画像 → 答え方の文章 → 解答欄 → ヒント -->
+  <div id="game" hidden>
+
+    <!-- 画面一番上のボタン列: 左に「表紙に戻る」、右に問題ボタン -->
+    <div id="topbar">
+      <button id="back-to-cover" type="button">表紙に戻る</button><!-- (ボタンの文字を変えるならここ) -->
+      <div id="nav"><!-- (問題ボタンは PUZZLES の数だけ自動で入る) --></div>
+    </div>
+
+    <!-- 問題画面。第1〜4問は画像+解答欄、第5問は動かないレバー+解答欄、6問目(最終問題)はレバー操作になる -->
+    <section id="puzzle" hidden>
+      <h2 id="level"><!-- (「LEVEL 0」のような表示が自動で入る。形式は LEVEL_LABEL で変える) --></h2>
+
+      <img id="puzzle-image" alt="問題画像"><!-- (画像は PUZZLES の image で指定) -->
+
+      <!-- 第5問のレバーエリア(画像と同じ位置に置く) -->
+      <div id="static-lever-area" hidden></div>
+
+      <p id="instruction"><!-- (答え方を指定する文章は PUZZLES の instruction に書く。例: 答えはひらがな4文字) --></p>
+
+      <!-- 解答欄(第1〜5問) -->
+      <form id="answer-form" autocomplete="off">
+        <input id="answer-input" type="text" aria-label="答え">
+        <button id="answer-submit" type="submit">解答する</button><!-- (ボタンの文字を変えるならここ) -->
+      </form>
+      <p id="message" role="status" aria-live="polite"><!-- (正解・不正解の文言が自動で入る。文言はスクリプト内の setMessage で変更) --></p>
+
+      <!-- 6問目(最終問題)のレバーエリア -->
+      <div id="final-area"><!-- (6問目のレバーが自動で入る) --></div>
+
+      <!-- ヒント(各問題2つ。文章は PUZZLES の hints に書く) -->
+      <div id="hints"><!-- (ヒントのボタンと文章は自動で入る) --></div>
+    </section>
+
+    <!-- クリア画面 -->
+    <section id="clear" hidden>
+      <button id="clear-reset" type="button">リセット</button>
+      <h2 id="clear-text">EVOLVEクリア！</h2>
+      <p id="clear-subtext">下からクリアポストが可能です！ネタバレにならない感想をお待ちしております！</p>
+      <a id="tweet-btn" class="tweet-btn" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener noreferrer">クリアツイートをする</a>
+      <p id="clear-credit">制作者：THN(@THN_amousapl)</p>
+    </section>
+  </div>
+
+  <!-- 問題画像拡大モーダル -->
+  <div id="image-modal" class="image-modal" role="dialog" aria-modal="true" aria-label="拡大画像" hidden>
+    <div class="image-modal-inner">
+      <img id="image-modal-img" class="image-modal-img" alt="拡大された問題画像">
+      <button id="image-modal-close" class="image-modal-close" type="button" aria-label="閉じる">×</button>
+    </div>
+  </div>
+
+  <!-- 答えのハッシュ作成ツール: index.html#tool で開くと表示される(公開前に消してもOK) -->
+  <section id="tool" hidden>
+    <h2>ハッシュ作成ツール</h2>
+    <p>答えを入力すると、PUZZLES の hashes に貼る文字列が出ます。複数の正解は1行ずつ入力。</p>
+    <textarea id="tool-in" rows="4" style="width:100%;font-size:1rem" placeholder="さくら&#10;桜"></textarea>
+    <p><button id="tool-go" type="button">ハッシュを作る</button></p>
+    <div id="tool-out"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================================================================
+   * 設定ここから(基本的に書き換えるのはこの部分だけ)
+   * ================================================================ */
+
+  /* ---- 表紙の設定(COVER) ---- */
+  const COVER = {
+    // (ここにタイトルを書く)
+    title: "EVOLVE",
+
+    // (ここに注意事項を書く。1行ずつ ""で囲み、カンマで区切る。増減OK)
+    notes: [
+      "この謎解きは2026年12月10日の林檎さんの誕生日かつ6周年記念として1リスナーが制作した非公式のものです。何か問題があった際は非公開とさせていただくことがあります。",
+      "問題を解き、正解と判定されるとLEVELが1ずつ上がっていきます。「LEVEL6」になったらクリアです。",
+      "問題の上に表示されているのは「現在のLEVEL」です。",
+      "答えは指示された形式で解答してください。",
+      "この謎を解くにあたり、林檎さんに関する知識は必要ありません。",
+      "目安所要時間は15分～45分です。しかし、制限時間はありませんのでご自身のペースでお楽しみください。",
+      "URLの改変やソースコードの閲覧はこの謎解きを楽しめなかったり、ネタバレにつながりますのでおやめください。",
+      "行き詰った際はヒントをご活用ください",
+      "途中でページを再読み込み(リロード)すると、はじめからの挑戦となります。",
+      "ネタバレ防止のため、答えをSNS等に書き込むことはおやめください。",
+      "その他、ご質問やご意見等がある際はお手数をおかけしますが、制作者であるTHNのXアカウント(@THN_amousapl)のDMにご連絡をお願いいたします。",
+    ],
+
+    // (ここにスタートを促す文を書く。改行したいときは \n を入れる)
+    lead: "LEVEL6を目指そう！\n準備ができたら、スタートを押してください！",
+
+    // (ここにスタートボタンの文字を書く)
+    startLabel: "スタート",
+  };
+
+  /* ---- ハッシュ用の合言葉(SALT) ---- */
+  // (答えを登録し始めたら、この文字列は変更しない。変えるとハッシュが全部無効になる)
+  const SALT = "nazotoki-ringo-v1";
+
+  /* ---- クリア画面のメッセージ ---- */
+  // (ここにクリア時のメッセージを書く)
+  const CLEAR_MESSAGE = "EVOLVEクリア！";
+
+  /* ---- クリアポストの定型文 ---- */
+  // ({url} の部分にプレイ画面のURLが自動で入る。URLを固定したい場合は {url} を直接書き換えてOK)
+  const TWEET_TEMPLATE = "EVOLVEをクリアした！\n\n(自由に感想をどうぞ)\n\n#EVOLVE謎\n{url}";
+
+  /* ---- 「LEVEL n」の表示形式 ---- */
+  // (表示する文字。{n} が数字に置き換わる。例: "LEVEL {n}" → "LEVEL 3")
+  const LEVEL_LABEL = "LEVEL {n}";
+
+  /* ---- 問題データ(出題はこの並びの順番。上から1問目、2問目…) ----
+   *  image      : (ここに画像ファイルの場所を書く。images フォルダ内の名前に合わせる)
+   *  instruction: (ここに答え方を指定する文章を書く。例: "答えはひらがな4文字で入力してください")
+   *  hashes     : (ここに正解のハッシュを書く。index.html#tool で作った文字列を "" ごと貼る。
+   *                正解が複数あるときはカンマで区切って並べる。
+   *                空 [] のままだと「答え未設定のテスト用」で、何を入力しても次へ進む)
+   *  hints      : (ここにヒントを2つ書く。1つ目が「ヒント1」、2つ目が「ヒント2」)
+   */
+  const PUZZLES = [
+    {
+      id: "q1",
+      image: "images/EVO LEVEL1.png",
+      instruction: "全角カタカナで解答",
+      hashes: [ "e30f444d9793f3f2b191c3e4e6331c4c5757350f1eab8af77bd73ebac5a4ddef" ],
+      hints: ["右側にあるイラストを英語にして考えてみましょう。", "左側に書かれている言葉と右側にあるイラストを繋いでいるものに注目してみましょう。太鼓と点を合わせた数は右の言葉の文字数と一致しており、また、太鼓がある部分を読むと右のイラストを表す言葉になっています。"],
+    },
+    {
+      id: "q2",
+      image: "images/EVO LEVEL2.png",
+      instruction: "全角カタカナで解答",
+      hashes: ["526960137c35228363365ceedeaa705303598dbc4809729e43d67c91784f8118" ],
+      hints: ["縦読みで考えてみましょう。", "縦で読んでみるととある言葉が5つ出来そうです。「ヒラ？ヨギ」「セイ？ラべ」「バス？オル」「レポ？ター」「エン？レム」のそれぞれの？にどんなカナ1文字が入ればよいか考え、左からつなげて読んでみましょう。"],
+    },
+    {
+      id: "q3",
+      image: "images/EVO LEVEL3.png",
+      instruction: "全角カタカナで解答",
+      hashes: [ "5862ce8549f51109f042491050f7df998533ea00766ad4e74bc26b271e2b0ef2" ],
+      hints: ["音符は上から「シ」「ド」「ファ」を表しています。", "音符はとある歌の歌詞を表しています。真ん中の行では音符が表している言葉のうち1，2文字目がそれぞれ「と」「こ」に変わっているようです。"],
+    },
+    {
+      id: "q4",
+      image: "images/EVO LEVEL4.png",
+      instruction: "全角カタカナで解答",
+      hashes: [ "83a8f9ba091fa5811c1c274f1629d81b0d630872c7fe561d6006b74570b94e50" ],
+      hints: ["「電化製品」は焼くときに使うもの、「数字を表す英語」は2桁の数字の英語、「方角を表す英語」は右側の方角の英語を示しています。", "これら3つの示している単語が分かったら元の言葉が何だったのか考えましょう。『1文字目を「お」にすると』と書かれているので、2，3，4文字目は変わっていないと考えられそうです。"],
+    },
+    {
+      id: "q5",
+      type: "static-lever",
+      instruction: "半角アルファベットで解答",
+      hashes: [ "86c019bd75e878270f75b8af41523e1ee789128aa9b188e3f819b3a4ad5011e5" ],
+      hints: ["赤、青、緑、黄の四角とその上に数字が書かれています。まず、四角について考えましょう。今までの問題を振り返ってみると良いかもしれません。", "四角は今までの答えを表していました。次に、数字の意味を考えましょう。答えの言葉に注目してみてください。"],
+    },
+    {
+      // (6問目/LEVEL 6。問題画像と hashes は使わず、下の FINAL_PUZZLES に書いた別のものを置く)
+      id: "final",
+      type: "final",
+      instruction: "LEVELをあげよう！",
+      hints: ["真ん中の四角に触ってみましょう。どうやら動かせるようです。", "4つのレバーを特定の順番であげることでクリアできます。『「ＬＥＶＥＬ」をあげよう』という指示のようです。また、5問目に正解したとき、左から順にレバーが上がっていました。5問目の答えと見比べてどの順番であげるべきか考えてみましょう。"],
+    },
+  ];
+
+  /* ---- 5・6問目に置くレバー ----
+   * 左から「赤」「青」「黄」「緑」の角ばった横長レバーを配置し、レバーに重ねて黒い文字で「1,2」「1,4」「4,3」「1,2」を表示。
+   * 5問目はプレイヤーが動かせないレバーを表示し、正解後に左から順（「赤」「青」「黄」「緑」）に自動で動く。
+   * 6問目は上にスライドすると上がり、手を離すと下にスッと落ちる。
+   * 順に「赤」「緑」「黄」「緑」「赤」とレバーを上げると正解判定となり、LEVELが6に変わってから
+   * 「緑」「黄」「青」「赤」「黄」「緑」とゆっくり自動でレバーが動いて「EVOLVE」と1文字ずつ表示され、クリア画面へ進む。
+   */
+  const LEVER_ITEMS = [
+    { key: "red", name: "赤", label: "1,2" },
+    { key: "blue", name: "青", label: "1,4" },
+    { key: "yellow", name: "黄", label: "4,3" },
+    { key: "green", name: "緑", label: "1,2" },
+  ];
+
+  let playStaticLeverSequence = null;
+
+  function renderStaticLevers(container) {
+    container.innerHTML = "";
+    const barMap = {};
+    const timers = {};
+    const board = document.createElement("div");
+    board.className = "lever-board";
+
+    function liftLever(key, duration = 600) {
+      const bar = barMap[key];
+      if (!bar) return;
+      bar.classList.remove("drop-fast");
+      bar.style.transition = "";
+      bar.style.transform = "";
+      bar.classList.add("up");
+      clearTimeout(timers[key]);
+      timers[key] = setTimeout(() => {
+        bar.classList.add("drop-fast");
+        bar.classList.remove("up");
+      }, duration);
+    }
+
+    LEVER_ITEMS.forEach((lv) => {
+      const slot = document.createElement("div");
+      slot.className = "lever-slot";
+
+      const bar = document.createElement("button");
+      bar.type = "button";
+      bar.className = "lever-bar " + lv.key + " locked-lever";
+      bar.textContent = lv.label;
+      bar.setAttribute("aria-label", lv.name + "のレバー " + lv.label);
+      barMap[lv.key] = bar;
+
+      slot.appendChild(bar);
+      board.appendChild(slot);
+    });
+
+    container.appendChild(board);
+
+    playStaticLeverSequence = (done) => {
+      const seq = LEVER_ITEMS.map((lv) => lv.key);
+      let step = 0;
+      const interval = 850;
+      function nextStep() {
+        if (step >= seq.length) {
+          setTimeout(done, 800);
+          return;
+        }
+        liftLever(seq[step], 600);
+        step += 1;
+        setTimeout(nextStep, interval);
+      }
+      setTimeout(nextStep, 700);
+    };
+  }
+
+  const FINAL_PUZZLES = {
+    final(container, onCorrect, solved) {
+      container.innerHTML = "";
+      const answer = ["red", "green", "yellow", "green", "red"];
+      const autoSequence = [
+        { key: "green", letter: "E" },
+        { key: "yellow", letter: "V" },
+        { key: "blue", letter: "O" },
+        { key: "red", letter: "L" },
+        { key: "yellow", letter: "V" },
+        { key: "green", letter: "E" },
+      ];
+      const history = [];
+      const barMap = {};
+      const timers = {};
+      let cleared = false;
+      const slideThreshold = 18;
+      const maxLift = 34;
+
+      const judgeMsg = document.createElement("p");
+      judgeMsg.id = "message";
+      judgeMsg.setAttribute("role", "status");
+      judgeMsg.setAttribute("aria-live", "polite");
+
+      const wordDisplay = document.createElement("p");
+      wordDisplay.className = "evolve-word";
+      wordDisplay.setAttribute("aria-live", "polite");
+
+      const board = document.createElement("div");
+      board.className = "lever-board";
+
+      function liftLever(key, duration = 550) {
+        const bar = barMap[key];
+        if (!bar) return;
+        bar.classList.remove("drop-fast");
+        bar.style.transition = "";
+        bar.style.transform = "";
+        bar.classList.add("up");
+        clearTimeout(timers[key]);
+        timers[key] = setTimeout(() => {
+          bar.classList.add("drop-fast");
+          bar.classList.remove("up");
+        }, duration);
+      }
+
+      function playAutoSequence() {
+        let step = 0;
+        let builtWord = "";
+        const interval = 850;
+        function nextStep() {
+          if (step >= autoSequence.length) {
+            setTimeout(solved, 800);
+            return;
+          }
+          const item = autoSequence[step];
+          liftLever(item.key, 600);
+          builtWord += item.letter;
+          wordDisplay.textContent = builtWord;
+          step += 1;
+          setTimeout(nextStep, interval);
+        }
+        setTimeout(nextStep, 650);
+      }
+
+      LEVER_ITEMS.forEach((lv) => {
+        const slot = document.createElement("div");
+        slot.className = "lever-slot";
+
+        const bar = document.createElement("button");
+        bar.type = "button";
+        bar.className = "lever-bar " + lv.key;
+        bar.textContent = lv.label;
+        bar.setAttribute("aria-label", lv.name + "のレバー " + lv.label);
+        barMap[lv.key] = bar;
+
+        let dragState = null;
+
+        function finishDrag(e) {
+          if (!dragState || dragState.pointerId !== e.pointerId) return;
+          const active = dragState;
+          dragState = null;
+          if (bar.hasPointerCapture(e.pointerId)) {
+            bar.releasePointerCapture(e.pointerId);
+          }
+
+          bar.classList.add("drop-fast");
+          bar.style.transition = "";
+          bar.style.transform = "";
+
+          if (!cleared && active.reachedTop) {
+            history.push(lv.key);
+            if (history.length > answer.length) history.shift();
+
+            if (history.length === answer.length && history.every((v, i) => v === answer[i])) {
+              cleared = true;
+              setMessage(judgeMsg, "正解!", "ok");
+              setTimeout(() => {
+                if (onCorrect) onCorrect();
+                setTimeout(playAutoSequence, 950);
+              }, 450);
+            }
+          }
+        }
+
+        bar.addEventListener("pointerdown", (e) => {
+          if (cleared) return;
+          clearTimeout(timers[lv.key]);
+          bar.classList.remove("up", "drop-fast");
+          bar.style.transition = "none";
+          bar.style.transform = "translateY(0px)";
+          bar.setPointerCapture(e.pointerId);
+          dragState = {
+            pointerId: e.pointerId,
+            startY: e.clientY,
+            reachedTop: false,
+          };
+        });
+
+        bar.addEventListener("pointermove", (e) => {
+          if (!dragState || dragState.pointerId !== e.pointerId) return;
+          const deltaUp = Math.max(0, Math.min(maxLift, dragState.startY - e.clientY));
+          bar.style.transform = `translateY(${-deltaUp}px)`;
+          if (deltaUp >= slideThreshold) {
+            dragState.reachedTop = true;
+          }
+        });
+
+        bar.addEventListener("pointerup", finishDrag);
+        bar.addEventListener("pointercancel", finishDrag);
+
+        slot.appendChild(bar);
+        board.appendChild(slot);
+      });
+
+      container.append(board, judgeMsg, wordDisplay);
+    },
+  };
+
+  /* ================================================================
+   * 設定ここまで(これより下は動かすための仕組み。基本触らない)
+   * ================================================================ */
+
+  /* ===================== 判定ロジック ===================== */
+  // 表記ゆれの吸収: 全角半角, 大文字小文字, 空白, カタカナ→ひらがな
+  // (「同じ答えとみなす範囲」を変えたいときはここを編集する)
+  function normalize(input) {
+    let s = String(input).normalize("NFKC").toLowerCase();
+    s = s.replace(/[\s ]+/g, "");
+    s = s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+    return s;
+  }
+  async function sha256Hex(text) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  async function hashAnswer(answer, expectedHashes = []) {
+    const raw = String(answer);
+    const trimmed = raw.trim();
+    const nfkc = trimmed.normalize("NFKC");
+    const lower = nfkc.toLowerCase();
+    const candidates = [
+      raw,
+      trimmed,
+      nfkc,
+      lower,
+      SALT + ":" + normalize(raw),
+    ];
+    for (const c of candidates) {
+      const h = await sha256Hex(c);
+      if (expectedHashes.includes(h)) return h;
+    }
+    return sha256Hex(SALT + ":" + normalize(raw));
+  }
+
+  /* ===================== 画面制御 ===================== */
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    cover: $("cover"), coverTitle: $("cover-title"), coverNotes: $("cover-notes"),
+    coverNotesList: $("cover-notes-list"), coverLead: $("cover-lead"), coverStart: $("cover-start"),
+    game: $("game"), backToCover: $("back-to-cover"), nav: $("nav"),
+    puzzle: $("puzzle"), level: $("level"), image: $("puzzle-image"),
+    staticLeverArea: $("static-lever-area"),
+    instruction: $("instruction"), form: $("answer-form"), input: $("answer-input"),
+    submit: $("answer-submit"), message: $("message"), finalArea: $("final-area"),
+    hints: $("hints"),
+    clear: $("clear"), clearReset: $("clear-reset"), clearText: $("clear-text"), tweetBtn: $("tweet-btn"),
+    imageModal: $("image-modal"), imageModalImg: $("image-modal-img"), imageModalClose: $("image-modal-close"),
+    tool: $("tool"),
+  };
+  const STORAGE_KEY = "nazotoki-progress";
+
+  function load() {
+    try {
+      const n = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+      return Number.isInteger(n) && n >= 0 && n <= PUZZLES.length ? n : 0;
+    } catch (e) { return 0; }
+  }
+  function save(n) { try { localStorage.setItem(STORAGE_KEY, String(n)); } catch (e) {} }
+
+  // index  = いま解いている問題の番号(0始まり)。全部解いたら PUZZLES.length
+  // viewing = いま画面に出している問題の番号。null ならクリア画面
+  let index = load();
+  let viewing = null;
+  let currentDisplayedLevelNum = 0;
+  const shownHints = {}; // ヒントを開いたかどうか(問題ごと)
+  const solvedAnswers = {}; // 正解したときに入力した答え(問題ごと)
+
+  function setMessage(node, text, kind) {
+    node.textContent = text;
+    node.className = kind || "";
+  }
+
+  function renderStaticLevel(levelNum) {
+    const formatted = LEVEL_LABEL.replace("{n}", String(levelNum));
+    const match = formatted.match(/^(.*?)(\d+)([^\d]*)$/);
+    el.level.innerHTML = "";
+    if (!match) {
+      el.level.textContent = formatted;
+      return;
+    }
+    const [, prefix, digits, suffix] = match;
+    if (prefix) {
+      const preSpan = document.createElement("span");
+      preSpan.textContent = prefix;
+      el.level.appendChild(preSpan);
+    }
+    const win = document.createElement("span");
+    win.className = "level-dial-window";
+    const track = document.createElement("span");
+    track.className = "level-dial-track";
+    const d = document.createElement("span");
+    d.className = "level-dial-digit";
+    d.textContent = digits;
+    track.appendChild(d);
+    win.appendChild(track);
+    el.level.appendChild(win);
+    if (suffix) {
+      const sufSpan = document.createElement("span");
+      sufSpan.textContent = suffix;
+      el.level.appendChild(sufSpan);
+    }
+  }
+
+  function rollLevelNumber(fromNum, toNum) {
+    const fromFormatted = LEVEL_LABEL.replace("{n}", String(fromNum));
+    const toFormatted = LEVEL_LABEL.replace("{n}", String(toNum));
+    const fromMatch = fromFormatted.match(/^(.*?)(\d+)([^\d]*)$/);
+    const toMatch = toFormatted.match(/^(.*?)(\d+)([^\d]*)$/);
+
+    if (!fromMatch || !toMatch || fromMatch[1] !== toMatch[1] || fromMatch[3] !== toMatch[3]) {
+      renderStaticLevel(toNum);
+      return;
+    }
+
+    const prefix = fromMatch[1];
+    const fromDigits = fromMatch[2];
+    const toDigits = toMatch[2];
+    const suffix = fromMatch[3];
+
+    el.level.innerHTML = "";
+    if (prefix) {
+      const preSpan = document.createElement("span");
+      preSpan.textContent = prefix;
+      el.level.appendChild(preSpan);
+    }
+
+    const win = document.createElement("span");
+    win.className = "level-dial-window";
+    const track = document.createElement("span");
+    track.className = "level-dial-track";
+
+    const dOld = document.createElement("span");
+    dOld.className = "level-dial-digit";
+    dOld.textContent = fromDigits;
+
+    const dNew = document.createElement("span");
+    dNew.className = "level-dial-digit";
+    dNew.textContent = toDigits;
+
+    track.append(dOld, dNew);
+    win.appendChild(track);
+    el.level.appendChild(win);
+
+    if (suffix) {
+      const sufSpan = document.createElement("span");
+      sufSpan.textContent = suffix;
+      el.level.appendChild(sufSpan);
+    }
+
+    void track.offsetWidth;
+    track.classList.add("rolling");
+  }
+
+  function setLevelNumber(puzzleIdx, isSolvedState, animateDial = false) {
+    const targetNum = isSolvedState ? (puzzleIdx + 1) : puzzleIdx;
+    if (animateDial && currentDisplayedLevelNum !== targetNum) {
+      rollLevelNumber(currentDisplayedLevelNum, targetNum);
+    } else {
+      renderStaticLevel(targetNum);
+    }
+    currentDisplayedLevelNum = targetNum;
+  }
+
+  /* ---- 問題画像拡大モーダル ---- */
+  function openImageModal(src, alt) {
+    if (!src) return;
+    el.imageModalImg.src = src;
+    el.imageModalImg.alt = alt || "拡大された問題画像";
+    el.imageModal.hidden = false;
+  }
+
+  function closeImageModal() {
+    el.imageModal.hidden = true;
+    el.imageModalImg.removeAttribute("src");
+  }
+
+  el.image.addEventListener("click", () => {
+    if (!el.image.hidden && el.image.getAttribute("src")) {
+      openImageModal(el.image.getAttribute("src"), el.image.alt);
+    }
+  });
+
+  el.imageModalClose.addEventListener("click", closeImageModal);
+  el.imageModal.addEventListener("click", (e) => {
+    if (e.target === el.imageModal) closeImageModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !el.imageModal.hidden) closeImageModal();
+  });
+
+  /* ---- 表紙 ---- */
+  function setupCover() {
+    document.title = COVER.title;
+    el.coverTitle.textContent = COVER.title;
+    el.coverNotesList.innerHTML = "";
+    COVER.notes.forEach((t) => {
+      const li = document.createElement("li");
+      li.textContent = t;
+      el.coverNotesList.appendChild(li);
+    });
+    el.coverNotes.parentElement.hidden = COVER.notes.length === 0; // 注意事項が0件なら枠ごと隠す
+    el.coverLead.textContent = COVER.lead;
+    el.coverStart.textContent = COVER.startLabel;
+
+    if (el.tweetBtn) {
+      const playUrl = location.origin + location.pathname;
+      const tweetText = TWEET_TEMPLATE.replace("{url}", playUrl);
+      el.tweetBtn.href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(tweetText);
+    }
+  }
+
+  el.coverStart.addEventListener("click", () => {
+    el.cover.hidden = true;
+    el.game.hidden = false;
+    window.scrollTo(0, 0);
+    viewing = index < PUZZLES.length ? index : null; // (途中まで進んでいた人は、その問題から再開される)
+    render();
+  });
+
+  el.backToCover.addEventListener("click", () => {
+    el.game.hidden = true;
+    el.cover.hidden = false;
+    window.scrollTo(0, 0);
+  });
+
+  /* ---- 画面上部の問題ボタン ---- */
+  // 今解いている問題(i === index)・解いた問題(i < index)は操作可能、まだの問題(i > index)は灰色で番号のみ表示
+  function renderNav() {
+    el.nav.innerHTML = "";
+    PUZZLES.forEach((q, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = String(i + 1);
+      if (i > index) {
+        b.className = "nav-btn locked";
+        b.setAttribute("aria-label", (i + 1) + "問目");
+        b.setAttribute("aria-disabled", "true");
+      } else {
+        b.className = "nav-btn " + (i === index ? "current" : "solved") + (i === viewing ? " viewing" : "");
+        b.setAttribute("aria-label", (i + 1) + "問目");
+        b.addEventListener("click", () => { viewing = i; render(); });
+      }
+      el.nav.appendChild(b);
+    });
+  }
+
+  /* ---- ヒント(各問題2つ) ---- */
+  function renderHints(q) {
+    el.hints.innerHTML = "";
+    const shown = shownHints[q.id] || (shownHints[q.id] = []);
+    (q.hints || []).forEach((text, k) => {
+      const wrap = document.createElement("div");
+      wrap.className = "hint";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const p = document.createElement("p");
+      p.className = "hint-text";
+      p.textContent = text;
+      const sync = () => {
+        p.hidden = !shown[k];
+        btn.textContent = "ヒント" + (k + 1) + (shown[k] ? "を隠す" : "を見る"); // (ボタンの文字はここ)
+      };
+      btn.addEventListener("click", () => { shown[k] = !shown[k]; sync(); });
+      sync();
+      wrap.append(btn, p);
+      el.hints.appendChild(wrap);
+    });
+  }
+
+  /* ---- 問題の表示 ---- */
+  function render() {
+    renderNav();
+    el.puzzle.classList.remove("slide-up");
+    el.puzzle.hidden = el.clear.hidden = true;
+    playStaticLeverSequence = null;
+
+    if (viewing === null) {
+      el.clearText.textContent = CLEAR_MESSAGE;
+      el.clear.hidden = false;
+      return;
+    }
+
+    const q = PUZZLES[viewing];
+    const isFinal = q.type === "final";
+    const isStaticLever = q.type === "static-lever";
+    const solved = viewing < index;
+
+    setLevelNumber(viewing, solved, false);
+    el.instruction.textContent = q.instruction || "";
+    renderHints(q);
+
+    // 画像+解答欄 / 5問目(動かないレバー+解答欄) / 6問目(動くレバー) の切り替え
+    el.image.hidden = isFinal || isStaticLever;
+    el.staticLeverArea.hidden = !isStaticLever;
+    el.staticLeverArea.innerHTML = "";
+    el.form.hidden = el.message.hidden = isFinal;
+    el.finalArea.hidden = !isFinal;
+    el.finalArea.innerHTML = "";
+
+    if (isFinal) {
+      const currentViewing = viewing;
+      FINAL_PUZZLES[q.id](
+        el.finalArea,
+        () => { setLevelNumber(currentViewing, true, true); },
+        () => { if (viewing === index) advanceWithSlideUp(); }
+      );
+    } else {
+      if (isStaticLever) {
+        renderStaticLevers(el.staticLeverArea);
+        el.image.removeAttribute("src");
+      } else {
+        el.image.src = q.image;
+      }
+      el.input.value = solved ? (solvedAnswers[q.id] || "") : "";
+      el.input.disabled = el.submit.disabled = solved;
+      setMessage(el.message, solved ? "この問題は解答済みです" : "", solved ? "ok" : "");
+    }
+    el.puzzle.hidden = false;
+    if (!isFinal && !solved) el.input.focus();
+  }
+
+  function advanceWithSlideUp() {
+    el.puzzle.classList.remove("slide-up");
+    void el.puzzle.offsetWidth;
+    el.puzzle.classList.add("slide-up");
+    setTimeout(advance, 450);
+  }
+
+  function advance() {
+    index += 1;
+    save(index);
+    viewing = index < PUZZLES.length ? index : null;
+    window.scrollTo(0, 0);
+    render();
+  }
+
+  el.clearReset.addEventListener("click", () => {
+    index = 0;
+    save(0);
+    viewing = null;
+    Object.keys(shownHints).forEach((k) => delete shownHints[k]);
+    Object.keys(solvedAnswers).forEach((k) => delete solvedAnswers[k]);
+    el.game.hidden = true;
+    el.cover.hidden = false;
+    window.scrollTo(0, 0);
+  });
+
+  el.form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (viewing !== index) return; // 解答済みの問題は答えられない
+    const value = el.input.value;
+    if (!value.trim()) return;
+
+    const currentPuzzle = PUZZLES[index];
+    const { hashes } = currentPuzzle;
+    const untested = hashes.length === 0; // 答え未設定の間は何を入れても正解(テスト用)
+    const correct = untested || hashes.includes(await hashAnswer(value, hashes));
+    if (correct) {
+      solvedAnswers[currentPuzzle.id] = value;
+      // (正解のときの表示文言はここ)
+      setMessage(el.message, untested ? "正解!(テスト: 答え未設定)" : "正解!", "ok");
+      el.input.disabled = el.submit.disabled = true;
+      setTimeout(() => {
+        setLevelNumber(index, true, true);
+        setTimeout(() => {
+          if (currentPuzzle.type === "static-lever" && playStaticLeverSequence) {
+            playStaticLeverSequence(advanceWithSlideUp);
+          } else {
+            advanceWithSlideUp();
+          }
+        }, 950);
+      }, 450);
+    } else {
+      // (不正解のときの表示文言はここ)
+      setMessage(el.message, "ちがうようです…", "ng");
+      el.form.classList.remove("shake");
+      void el.form.offsetWidth; // アニメーション再生のためのリフロー
+      el.form.classList.add("shake");
+    }
+  });
+
+  /* ===================== ハッシュ作成ツール(#tool) ===================== */
+  if (location.hash === "#tool") {
+    el.tool.hidden = false;
+    $("tool-go").addEventListener("click", async () => {
+      const lines = $("tool-in").value.split("\n").filter((l) => l.trim());
+      const out = [];
+      for (const l of lines) out.push('"' + (await hashAnswer(l)) + '", // ' + l.trim());
+      $("tool-out").textContent = out.join("\n");
+    });
+  }
+
+  setupCover();
+})();
+</script>
+</body>
+</html>
