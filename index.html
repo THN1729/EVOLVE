@@ -262,7 +262,7 @@ button:disabled { opacity: .5; cursor: default; }
       <button id="clear-reset" type="button">リセット</button>
       <h2 id="clear-text">EVOLVEクリア！</h2>
       <p id="clear-subtext">下からクリアポストが可能です！ネタバレにならない感想をお待ちしております！</p>
-      <a id="tweet-btn" class="tweet-btn" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener noreferrer">クリアツイートをする</a>
+      <a id="tweet-btn" class="tweet-btn" href="https://x.com/intent/post" target="_blank" rel="noopener noreferrer">クリアツイートをする</a>
       <p id="clear-credit">制作者：THN(@THN_amousapl)</p>
     </section>
   </div>
@@ -347,28 +347,28 @@ button:disabled { opacity: .5; cursor: default; }
   const PUZZLES = [
     {
       id: "q1",
-      image: "EVO LEVEL1.png",
+      image: "images/EVO LEVEL1.png",
       instruction: "全角カタカナで解答",
       hashes: [ "e30f444d9793f3f2b191c3e4e6331c4c5757350f1eab8af77bd73ebac5a4ddef" ],
       hints: ["右側にあるイラストを英語にして考えてみましょう。", "左側に書かれている言葉と右側にあるイラストを繋いでいるものに注目してみましょう。太鼓と点を合わせた数は右の言葉の文字数と一致しており、また、太鼓がある部分を読むと右のイラストを表す言葉になっています。"],
     },
     {
       id: "q2",
-      image: "EVO LEVEL2.png",
+      image: "images/EVO LEVEL2.png",
       instruction: "全角カタカナで解答",
       hashes: ["526960137c35228363365ceedeaa705303598dbc4809729e43d67c91784f8118" ],
       hints: ["縦読みで考えてみましょう。", "縦で読んでみるととある言葉が5つ出来そうです。「ヒラ？ヨギ」「セイ？ラべ」「バス？オル」「レポ？ター」「エン？レム」のそれぞれの？にどんなカナ1文字が入ればよいか考え、左からつなげて読んでみましょう。"],
     },
     {
       id: "q3",
-      image: "EVO LEVEL3.png",
+      image: "images/EVO LEVEL3.png",
       instruction: "全角カタカナで解答",
       hashes: [ "5862ce8549f51109f042491050f7df998533ea00766ad4e74bc26b271e2b0ef2" ],
       hints: ["音符は上から「シ」「ド」「ファ」を表しています。", "音符はとある歌の歌詞を表しています。真ん中の行では音符が表している言葉のうち1，2文字目がそれぞれ「と」「こ」に変わっているようです。"],
     },
     {
       id: "q4",
-      image: "EVO LEVEL4.png",
+      image: "images/EVO LEVEL4.png",
       instruction: "全角カタカナで解答",
       hashes: [ "83a8f9ba091fa5811c1c274f1629d81b0d630872c7fe561d6006b74570b94e50" ],
       hints: ["「電化製品」は焼くときに使うもの、「数字を表す英語」は2桁の数字の英語、「方角を表す英語」は右側の方角の英語を示しています。", "これら3つの示している単語が分かったら元の言葉が何だったのか考えましょう。『1文字目を「お」にすると』と書かれているので、2，3，4文字目は変わっていないと考えられそうです。"],
@@ -376,7 +376,7 @@ button:disabled { opacity: .5; cursor: default; }
     {
       id: "q5",
       type: "static-lever",
-      instruction: "半角アルファベット大文字で解答",
+      instruction: "半角アルファベットで解答",
       hashes: [ "86c019bd75e878270f75b8af41523e1ee789128aa9b188e3f819b3a4ad5011e5" ],
       hints: ["赤、青、緑、黄の四角とその上に数字が書かれています。まず、四角について考えましょう。今までの問題を振り返ってみると良いかもしれません。", "四角は今までの答えを表していました。次に、数字の意味を考えましょう。答えの言葉に注目してみてください。"],
     },
@@ -791,6 +791,14 @@ button:disabled { opacity: .5; cursor: default; }
     if (e.key === "Escape" && !el.imageModal.hidden) closeImageModal();
   });
 
+  /* ---- クリアポストリンク更新 ---- */
+  function updateTweetLink() {
+    if (!el.tweetBtn) return;
+    const playUrl = location.origin + location.pathname;
+    const tweetText = TWEET_TEMPLATE.replace("{url}", playUrl);
+    el.tweetBtn.href = "https://x.com/intent/post?text=" + encodeURIComponent(tweetText);
+  }
+
   /* ---- 表紙 ---- */
   function setupCover() {
     document.title = COVER.title;
@@ -804,12 +812,7 @@ button:disabled { opacity: .5; cursor: default; }
     el.coverNotes.parentElement.hidden = COVER.notes.length === 0; // 注意事項が0件なら枠ごと隠す
     el.coverLead.textContent = COVER.lead;
     el.coverStart.textContent = COVER.startLabel;
-
-    if (el.tweetBtn) {
-      const playUrl = location.origin + location.pathname;
-      const tweetText = TWEET_TEMPLATE.replace("{url}", playUrl);
-      el.tweetBtn.href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(tweetText);
-    }
+    updateTweetLink();
   }
 
   el.coverStart.addEventListener("click", () => {
@@ -879,6 +882,7 @@ button:disabled { opacity: .5; cursor: default; }
 
     if (viewing === null) {
       el.clearText.textContent = CLEAR_MESSAGE;
+      updateTweetLink();
       el.clear.hidden = false;
       return;
     }
